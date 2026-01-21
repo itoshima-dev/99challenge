@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>九九マスター・チャレンジ</title>
+    <title>九九チャレンジ</title>
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- React & Babel CDN -->
@@ -20,16 +20,31 @@
             padding: 0;
             overflow: hidden;
             background-color: #fffaf3;
+            font-family: 'M PLUS Rounded 1c', sans-serif;
+            -webkit-tap-highlight-color: transparent;
         }
 
         body {
-            font-family: 'M PLUS Rounded 1c', sans-serif;
-            -webkit-tap-highlight-color: transparent;
             padding-bottom: env(safe-area-inset-bottom);
         }
 
-        button {
-            touch-action: manipulation;
+        .btn-puni {
+            transition: transform 0.1s ease, box-shadow 0.1s ease;
+            box-shadow: 0 4px 0 rgba(0,0,0,0.1);
+        }
+        .btn-puni:active {
+            transform: translateY(2px);
+            box-shadow: 0 1px 0 rgba(0,0,0,0.1);
+        }
+
+        .main-container {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            max-width: 500px;
+            margin: 0 auto;
+            background: white;
+            position: relative;
         }
 
         @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
@@ -41,24 +56,48 @@
         }
         .confetti {
             position: absolute;
-            width: 8px;
-            height: 8px;
+            width: 10px;
+            height: 10px;
             top: -10px;
-            border-radius: 2px;
+            border-radius: 3px;
             animation: confetti-fall 3s linear infinite;
         }
 
-        .no-scrollbar::-webkit-scrollbar { display: none; }
-        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .game-content {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            padding: 0.5rem 0.75rem;
+            overflow: hidden;
+        }
+
+        .action-text {
+            font-size: 0.8rem;
+            line-height: 1.2;
+            font-weight: 900;
+        }
+        @media (min-width: 380px) {
+            .action-text { font-size: 0.95rem; }
+        }
+
+        /* メッセージエリアの高さを完全に固定してレイアウト崩れを防ぐ */
+        .fixed-message-area {
+            height: 4.8rem; /* 余裕を持たせた高さ */
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            margin: 0.25rem 0;
+            flex-shrink: 0;
+        }
     </style>
 </head>
 <body class="bg-orange-50">
-    <div id="root" class="h-full"></div>
+    <div id="root"></div>
 
     <script type="text/babel">
         const { useState, useEffect, useCallback, useRef } = React;
 
-        // 九九の唱え方データ
         const KUKU_CHANTS = {
             1: ["", "いんいちがいち", "いんにがに", "いんさんがさん", "いんしがし", "いんごがご", "いんろくがろく", "いんしちがしち", "いんはちがはち", "いんくがく"],
             2: ["", "にいちがに", "ににんがし", "にさんがろく", "にしがはち", "にごじゅう", "にろくじゅうに", "にしちじゅうし", "にはちじゅうろく", "にくじゅうはち"],
@@ -71,16 +110,16 @@
             9: ["", "くいちがく", "くにじゅうはち", "くさんにじゅうしち", "くしさんじゅうろく", "くごしじゅうご", "くろくごじゅうし", "くしちろくじゅうさん", "くはしちじゅうに", "くくはちじゅういち"]
         };
 
-        // Icons
-        const Star = ({ className, size = 20 }) => (<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>);
-        const Trophy = ({ className, size = 24 }) => (<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>);
-        const Mic = ({ className, size = 18 }) => (<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>);
-        const Volume2 = ({ className, size = 18 }) => (<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>);
-        const RefreshCw = ({ className, size = 20 }) => (<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M3 21v-5h5"/></svg>);
-        const Play = ({ className, size = 20, fill = "none" }) => (<svg width={size} height={size} viewBox="0 0 24 24" fill={fill} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><polygon points="5 3 19 12 5 21 5 3"/></svg>);
-        const CheckCircle2 = ({ className, size = 24 }) => (<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="m9 11 3 3L22 4"/><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74"/></svg>);
-        const XCircle = ({ className, size = 24 }) => (<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><circle cx="12" cy="12" r="10"/><line x1="15" x2="9" y1="9" y2="15"/><line x1="9" x2="15" y1="9" y2="15"/></svg>);
-        const Sparkles = ({ className, size = 24 }) => (<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/><path d="M5 3v4"/><path d="M19 17v4"/><path d="M3 5h4"/><path d="M17 19h4"/></svg>);
+        // --- SVG Icons ---
+        const Star = ({ className, size = 18 }) => (<svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" className={className}><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>);
+        const Trophy = ({ className }) => (<svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>);
+        const Mic = ({ size = 20 }) => (<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>);
+        const Volume2 = ({ size = 20 }) => (<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>);
+        const Play = () => (<svg width="24" height="24" viewBox="0 0 24 24" fill="white"><polygon points="5 3 19 12 5 21 5 3"/></svg>);
+        const LogOut = ({ size = 18 }) => (<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>);
+        const CheckCircle2 = ({ className }) => (<svg width="80" height="80" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="m9 11 3 3L22 4"/><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74"/></svg>);
+        const XCircle = ({ className }) => (<svg width="80" height="80" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className={className}><circle cx="12" cy="12" r="10"/><line x1="15" x2="9" y1="9" y2="15"/><line x1="9" x2="15" y1="9" y2="15"/></svg>);
+        const Sparkles = ({ className }) => (<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/><path d="M5 3v4"/><path d="M19 17v4"/><path d="M3 5h4"/><path d="M17 19h4"/></svg>);
 
         const App = () => {
             const [gameState, setGameState] = useState('start'); 
@@ -91,33 +130,60 @@
             const [feedback, setFeedback] = useState(null);
             const [isListening, setIsListening] = useState(false);
             const [message, setMessage] = useState('がんばるぞ！');
+            const [isProcessing, setIsProcessing] = useState(false);
             
             const TOTAL_QUESTIONS = 10;
             const questionRef = useRef({ a: 1, b: 1 });
             const countRef = useRef(0);
             const recognitionRef = useRef(null);
             const synthRef = window.speechSynthesis;
+            const activeUtterance = useRef(null); 
+            const safetyTimerRef = useRef(null); 
 
             useEffect(() => {
                 questionRef.current = question;
                 countRef.current = count;
             }, [question, count]);
 
-            // 読み上げ関数（callbackで終了を検知可能にする）
+            // 音声システムの安定化
             const speak = useCallback((text, onEndCallback = null) => {
                 if (!synthRef) return;
-                synthRef.cancel(); // 進行中の読み上げを中断
+                
+                // 以前のセーフティタイマーをクリア
+                if (safetyTimerRef.current) clearTimeout(safetyTimerRef.current);
+                
+                // リセットしてエンジンを「起こす」
+                synthRef.cancel();
+                synthRef.resume();
 
-                const utter = new SpeechSynthesisUtterance(text);
+                // 語尾に句読点を足すと、音声エンジンが終了を検知しやすくなる
+                const utter = new SpeechSynthesisUtterance(text + "。");
                 utter.lang = 'ja-JP';
                 utter.rate = 1.1;
                 utter.pitch = 1.2;
+                activeUtterance.current = utter; 
 
+                let called = false;
+                const done = () => {
+                    if (!called) {
+                        called = true;
+                        activeUtterance.current = null;
+                        if (onEndCallback) onEndCallback();
+                    }
+                };
+
+                utter.onend = done;
+                utter.onerror = done;
+
+                // セーフティタイマー：読み上げ終わった合図が来なくても一定時間で強制進行
                 if (onEndCallback) {
-                    utter.onend = onEndCallback;
+                    safetyTimerRef.current = setTimeout(done, 3500); 
                 }
                 
-                synthRef.speak(utter);
+                // ブラウザのキューが詰まらないよう、少しだけ遅らせて再生
+                setTimeout(() => {
+                    synthRef.speak(utter);
+                }, 50);
             }, [synthRef]);
 
             const generateQuestion = useCallback(() => {
@@ -126,36 +192,28 @@
                 setQuestion({ a, b });
                 setUserAnswer('');
                 setFeedback(null);
+                setIsProcessing(false);
                 setMessage('こたえをいってね！');
-                
-                // 次の問題を読み上げる
-                setTimeout(() => {
-                    speak(`${a} かける ${b} は？`);
-                }, 300);
+                // 問題の読み上げ
+                setTimeout(() => speak(`${a} かける ${b} は？`), 350);
             }, [speak]);
 
             const checkAnswer = useCallback((answer) => {
-                if (feedback !== null || !answer) return;
+                if (feedback !== null || !answer || isProcessing) return;
+                
+                setIsProcessing(true);
                 const { a, b } = questionRef.current;
                 const correctVal = a * b;
                 const isCorrect = parseInt(answer) === correctVal;
                 const chant = KUKU_CHANTS[a][b];
 
-                let feedbackMsg = "";
-                if (isCorrect) {
-                    setScore(prev => prev + 1);
-                    setFeedback('correct');
-                    feedbackMsg = `あたり！すごい！ ${chant} だよ！`;
-                } else {
-                    setFeedback('wrong');
-                    feedbackMsg = `ざんねん！ ${chant} だよ`;
-                }
-
+                let feedbackMsg = isCorrect ? `あたり！ ${chant} だよ！` : `ざんねん！ ${chant} だよ`;
+                setFeedback(isCorrect ? 'correct' : 'wrong');
+                if (isCorrect) setScore(prev => prev + 1);
                 setMessage(feedbackMsg);
 
-                // 読み上げが終わってから次に進む
+                // 読み上げ終了後に次の問題へ
                 speak(feedbackMsg, () => {
-                    // 読み上げ終了後、少し余韻を置いてから切り替え
                     setTimeout(() => {
                         if (countRef.current >= TOTAL_QUESTIONS - 1) {
                             setGameState('result');
@@ -163,217 +221,215 @@
                             setCount(prev => prev + 1);
                             generateQuestion();
                         }
-                    }, 400);
+                    }, 500);
                 });
-            }, [generateQuestion, score, feedback, speak]);
+            }, [generateQuestion, score, feedback, speak, isProcessing]);
 
-            const parseJapaneseNumber = (str) => {
-                if (!str) return null;
-                let s = str.replace(/[０-９]/g, (m) => String.fromCharCode(m.charCodeAt(0) - 0xFEE0));
-                const directMatch = s.match(/\d+/);
-                if (directMatch) return parseInt(directMatch[0]);
-                const kanjiMap = { '一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9 };
-                if (s.includes('十')) {
-                    const parts = s.split('十');
-                    let res = 0;
-                    if (parts[0] === '') res += 10;
-                    else if (kanjiMap[parts[0]]) res += kanjiMap[parts[0]] * 10;
-                    else if (parseInt(parts[0])) res += parseInt(parts[0]) * 10;
-                    if (parts[1] && kanjiMap[parts[1]]) res += kanjiMap[parts[1]];
-                    else if (parts[1] && parseInt(parts[1])) res += parseInt(parts[1]);
-                    return res > 0 ? res : null;
-                }
-                return kanjiMap[s] || null;
+            const handleKeypad = (num) => {
+                if (feedback !== null || isProcessing) return;
+                const next = userAnswer + num;
+                setUserAnswer(next);
+                const correctVal = questionRef.current.a * questionRef.current.b;
+                if (next.length >= String(correctVal).length) checkAnswer(next);
+            };
+
+            const toggleListening = () => {
+                if (feedback || isListening || isProcessing) return;
+                try {
+                    if (recognitionRef.current) {
+                        recognitionRef.current.start();
+                        setIsListening(true);
+                        setMessage('きいてるよ...');
+                    }
+                } catch (e) { setIsListening(false); }
             };
 
             useEffect(() => {
                 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
                 if (SpeechRecognition) {
-                    recognitionRef.current = new SpeechRecognition();
-                    recognitionRef.current.lang = 'ja-JP';
-                    recognitionRef.current.interimResults = false;
-                    recognitionRef.current.onresult = (event) => {
+                    const recognition = new SpeechRecognition();
+                    recognitionRef.current = recognition;
+                    recognition.lang = 'ja-JP';
+                    recognition.interimResults = false;
+                    recognition.onresult = (event) => {
                         const transcript = event.results[0][0].transcript.trim();
-                        const num = parseJapaneseNumber(transcript);
-                        if (num !== null) {
+                        const match = transcript.match(/\d+/);
+                        if (match) {
+                            const num = parseInt(match[0]);
                             setUserAnswer(num.toString());
                             checkAnswer(num);
                         } else {
-                            setMessage(`「${transcript}」？`);
+                            setMessage(`「${transcript}」？もういちどいってね。`);
                         }
                         setIsListening(false);
                     };
-                    recognitionRef.current.onend = () => setIsListening(false);
+                    recognition.onend = () => setIsListening(false);
+                    recognition.onerror = () => setIsListening(false);
                 }
             }, [checkAnswer]);
-
-            const toggleListening = () => {
-                if (feedback || isListening) return;
-                try {
-                    recognitionRef.current?.start();
-                    setIsListening(true);
-                    setMessage('きいてるよ...');
-                } catch (e) { setIsListening(false); }
-            };
-
-            const handleKeypad = (num) => {
-                if (feedback !== null) return;
-                const next = userAnswer + num;
-                setUserAnswer(next);
-                const correctVal = question.a * question.b;
-                if (next.length >= String(correctVal).length) {
-                    checkAnswer(next);
-                }
-            };
-
-            const startGame = () => {
-                speak(""); // 音声有効化
-                setScore(0);
-                setCount(0);
-                setGameState('playing');
-                generateQuestion();
-            };
 
             const isPerfect = score === TOTAL_QUESTIONS;
 
             return (
-                <div className="h-full w-full flex flex-col items-center justify-center p-0 text-gray-800 select-none overflow-hidden">
-                    <div className="w-full h-full sm:h-auto sm:max-h-[90dvh] sm:max-w-md bg-white sm:rounded-[2.5rem] shadow-2xl overflow-hidden sm:border-8 border-yellow-200 flex flex-col relative no-scrollbar">
-                        
-                        {gameState === 'result' && isPerfect && (
-                            <div className="absolute inset-0 pointer-events-none overflow-hidden z-10">
-                                {[...Array(20)].map((_, i) => (
-                                    <div key={i} className="confetti" style={{
-                                        left: `${Math.random() * 100}%`,
-                                        animationDelay: `${Math.random() * 2}s`,
-                                        backgroundColor: ['#FFC107', '#FF5722', '#4CAF50', '#2196F3', '#E91E63'][Math.floor(Math.random() * 5)],
-                                        transform: `scale(${Math.random() * 0.5 + 0.5})`
-                                    }} />
-                                ))}
+                <div className="main-container shadow-2xl">
+                    {/* パーフェクト演出 */}
+                    {gameState === 'result' && isPerfect && (
+                        <div className="absolute inset-0 pointer-events-none overflow-hidden z-10">
+                            {[...Array(25)].map((_, i) => (
+                                <div key={i} className="confetti" style={{
+                                    left: `${Math.random() * 100}%`,
+                                    animationDelay: `${Math.random() * 2}s`,
+                                    backgroundColor: ['#FFC107', '#FF5722', '#4CAF50', '#2196F3', '#E91E63'][Math.floor(Math.random() * 5)]
+                                }} />
+                            ))}
+                        </div>
+                    )}
+
+                    {/* ヘッダー */}
+                    <div className="bg-yellow-100 p-2 sm:p-3 border-b-2 border-yellow-200 flex justify-between items-center z-20 shrink-0">
+                        <div className="flex items-center gap-2 text-yellow-700 font-black text-lg sm:text-xl">
+                            {gameState === 'result' && isPerfect ? <Sparkles className="text-orange-500 animate-pulse" /> : <Star className="text-yellow-500" />}
+                            <span>九九チャレンジ</span>
+                        </div>
+                        {gameState === 'playing' && (
+                            <div className="bg-white px-3 py-1 rounded-full text-orange-600 font-black border-2 border-orange-200 text-sm">
+                                {count + 1} / {TOTAL_QUESTIONS}
                             </div>
                         )}
+                    </div>
 
-                        <div className="bg-yellow-100 p-2 sm:p-4 text-center border-b-2 border-yellow-200 flex justify-between items-center px-4 sm:px-6 relative z-20 shrink-0">
-                            <div className="flex items-center gap-2">
-                                {gameState === 'result' && isPerfect ? <Sparkles className="text-orange-500 fill-orange-500 animate-pulse" size={18} /> : <Star className="text-yellow-500 fill-yellow-500" size={18} />}
-                                <span className="text-sm sm:text-xl font-bold text-yellow-700">九九マスター</span>
-                            </div>
-                            {gameState === 'playing' && (
-                                <div className="text-[10px] sm:text-lg font-bold text-orange-600 bg-white px-2 py-0.5 rounded-full shadow-sm border border-orange-200">
-                                    {count + 1} / {TOTAL_QUESTIONS}
-                                </div>
-                            )}
-                        </div>
-
+                    <div className="flex-grow flex flex-col overflow-hidden relative bg-white">
+                        {/* プログレスバー */}
                         {gameState === 'playing' && (
-                            <div className="w-full h-1 sm:h-3 bg-gray-100 shrink-0">
+                            <div className="w-full h-1.5 bg-gray-100 shrink-0">
                                 <div className="h-full bg-orange-400 transition-all duration-500" style={{ width: `${((count + 1) / TOTAL_QUESTIONS) * 100}%` }} />
                             </div>
                         )}
 
-                        <div className="p-2 sm:p-6 flex-grow flex flex-col justify-center relative z-20 overflow-hidden no-scrollbar">
+                        <div className="game-content">
+                            
                             {gameState === 'start' && (
-                                <div className="text-center space-y-3 sm:space-y-6 py-2">
-                                    <div className="text-4xl sm:text-7xl mb-1 text-orange-400">🎒</div>
-                                    <h1 className="text-lg sm:text-3xl font-black text-orange-600">九九のれんしゅう</h1>
-                                    <p className="text-gray-600 font-bold text-sm sm:text-lg leading-relaxed">音で九九をおぼえよう！</p>
+                                <div className="text-center space-y-8 my-auto animate-in fade-in zoom-in duration-500 flex flex-col items-center">
+                                    <div className="text-8xl transform hover:scale-110 transition-transform cursor-pointer">🎒</div>
+                                    <h1 className="text-4xl font-black text-orange-600 drop-shadow-sm">九九チャレンジ</h1>
                                     <button 
-                                        onClick={startGame}
-                                        className="bg-orange-400 hover:bg-orange-500 text-white text-base sm:text-2xl font-bold py-3 sm:py-5 px-10 rounded-full shadow-lg transform transition active:scale-95 border-b-4 sm:border-b-8 border-orange-600 w-full flex items-center justify-center gap-3 mt-2"
+                                        onClick={() => { speak(""); setGameState('playing'); generateQuestion(); }}
+                                        className="btn-puni bg-orange-400 hover:bg-orange-500 text-white text-3xl font-black py-6 px-10 rounded-full w-full flex items-center justify-center gap-4 border-b-8 border-orange-600 max-w-[280px]"
                                     >
-                                        <Play fill="white" size={20} />
+                                        <Play />
                                         はじめる！
                                     </button>
                                 </div>
                             )}
 
                             {gameState === 'playing' && (
-                                <div className="flex flex-col items-center justify-between h-full py-1">
-                                    <div className="relative flex items-center justify-center bg-blue-50 w-full py-2 sm:py-8 rounded-xl sm:rounded-3xl border sm:border-4 border-blue-100 shadow-inner shrink-0">
-                                        <div className="text-3xl sm:text-6xl font-black flex items-center gap-2 sm:gap-3 text-blue-600">
-                                            <span>{question.a}</span>
-                                            <span className="text-xl sm:text-3xl text-blue-300">×</span>
-                                            <span>{question.b}</span>
-                                            <span className="text-xl sm:text-3xl text-blue-300">=</span>
-                                            <span className="min-w-[1.2em] inline-block border-b-2 sm:border-b-4 border-orange-400 text-orange-500 text-center">
-                                                {userAnswer || '?'}
-                                            </span>
+                                <>
+                                    {/* 問題エリア */}
+                                    <div className="flex-grow flex flex-col items-center justify-center py-2 overflow-hidden">
+                                        <div className="relative flex items-center justify-center bg-blue-50 w-full py-4 sm:py-8 rounded-[2rem] border-4 border-blue-100 shadow-inner shrink-0 max-h-[160px] sm:max-h-[220px]">
+                                            <div className="text-5xl sm:text-7xl font-black text-blue-600 flex items-center gap-2">
+                                                <span>{question.a}</span>
+                                                <span className="text-3xl sm:text-4xl text-blue-300">×</span>
+                                                <span>{question.b}</span>
+                                                <span className="text-3xl sm:text-4xl text-blue-300">=</span>
+                                                <span className="min-w-[1.2em] text-orange-500 border-b-4 border-orange-400 text-center">
+                                                    {userAnswer || '?'}
+                                                </span>
+                                            </div>
+                                            {feedback === 'correct' && <div className="absolute inset-0 bg-white/60 flex items-center justify-center animate-bounce z-10"><CheckCircle2 className="text-green-500" /></div>}
+                                            {feedback === 'wrong' && <div className="absolute inset-0 bg-white/60 flex items-center justify-center animate-shake z-10"><XCircle className="text-red-500" /></div>}
                                         </div>
-                                        {feedback === 'correct' && (
-                                            <div className="absolute inset-0 flex items-center justify-center bg-white/80 rounded-2xl animate-bounce">
-                                                <CheckCircle2 className="text-green-500" size={50} />
+
+                                        {/* メッセージエリア：高さを完全固定 */}
+                                        <div className="fixed-message-area">
+                                            <div className={`w-full max-w-[320px] py-3 px-4 rounded-3xl text-center font-black text-lg shadow-sm transition-all duration-300 ${isListening ? 'bg-red-500 text-white animate-pulse' : 'bg-orange-100 text-orange-700'}`}>
+                                                {message}
                                             </div>
-                                        )}
-                                        {feedback === 'wrong' && (
-                                            <div className="absolute inset-0 flex items-center justify-center bg-white/80 rounded-2xl animate-shake">
-                                                <XCircle className="text-red-500" size={50} />
-                                            </div>
-                                        )}
+                                        </div>
                                     </div>
 
-                                    <div className={`text-[10px] sm:text-base font-bold text-center w-full px-2 py-0.5 sm:py-2 rounded-full transition-all min-h-[1.2rem] sm:min-h-[3rem] flex items-center justify-center shadow-sm shrink-0 ${isListening ? 'bg-red-500 text-white animate-pulse' : 'bg-orange-100 text-orange-700'}`}>
-                                        {message}
-                                    </div>
-
-                                    <div className="w-full max-w-[320px] flex-grow flex flex-col justify-center gap-2 sm:gap-3">
-                                        <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
-                                            {[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((num) => (
+                                    {/* デカボタン・キーパッド */}
+                                    <div className="w-full max-w-[420px] mx-auto shrink-0 pb-4 space-y-2 sm:space-y-4">
+                                        <div className="grid grid-cols-5 gap-1.5">
+                                            {[1, 2, 3, 4, 5].map((num) => (
                                                 <button
                                                     key={num}
                                                     onClick={() => handleKeypad(num)}
-                                                    className="aspect-[4/3] sm:aspect-square bg-white border-b-2 sm:border-b-4 border-gray-200 rounded-lg sm:rounded-xl font-bold text-xl sm:text-2xl text-gray-600 active:translate-y-0.5 active:border-b-0 hover:bg-gray-50 shadow-sm transition-all flex items-center justify-center"
+                                                    className="btn-puni h-14 sm:h-16 bg-white border-2 border-gray-200 rounded-2xl text-2xl font-black text-gray-700 active:bg-gray-50 flex items-center justify-center"
+                                                >
+                                                    {num}
+                                                </button>
+                                            ))}
+                                        </div>
+
+                                        <div className="grid grid-cols-5 gap-1.5">
+                                            {[6, 7, 8, 9, 0].map((num) => (
+                                                <button
+                                                    key={num}
+                                                    onClick={() => handleKeypad(num)}
+                                                    className="btn-puni h-14 sm:h-16 bg-white border-2 border-gray-200 rounded-2xl text-2xl font-black text-gray-700 active:bg-gray-50 flex items-center justify-center"
                                                 >
                                                     {num}
                                                 </button>
                                             ))}
                                         </div>
                                         
-                                        <div className="grid grid-cols-4 gap-1.5 sm:gap-3 shrink-0">
-                                            <button onClick={() => setUserAnswer('')} className="h-10 sm:h-12 bg-gray-100 border-b-2 sm:border-b-4 border-gray-300 rounded-lg sm:rounded-xl font-bold text-xs sm:text-base text-gray-500 active:translate-y-0.5 active:border-b-0">けす</button>
+                                        <div className="grid grid-cols-4 gap-1.5">
+                                            <button onClick={() => setUserAnswer('')} className="btn-puni h-12 sm:h-16 bg-gray-100 border-2 border-gray-300 rounded-xl flex items-center justify-center action-text text-gray-500">けす</button>
                                             
-                                            <button onClick={toggleListening} disabled={!!feedback} className={`flex items-center justify-center gap-1 h-10 sm:h-12 rounded-lg sm:rounded-xl border-b-2 sm:border-b-4 transition transform active:scale-95 ${isListening ? 'bg-red-500 border-red-700 text-white' : 'bg-orange-400 border-orange-600 text-white shadow-md'}`}>
-                                                <Mic size={16} className={isListening ? 'animate-bounce' : ''} />
-                                                <span className="font-bold text-[10px] sm:text-base">こえ</span>
+                                            <button 
+                                                onClick={toggleListening} 
+                                                disabled={!!feedback || isProcessing}
+                                                className={`btn-puni flex flex-col items-center justify-center h-12 sm:h-16 rounded-xl border-b-4 transition-all ${isListening ? 'bg-red-500 border-red-700 text-white' : 'bg-orange-400 border-orange-600 text-white'} ${(!!feedback || isProcessing) ? 'opacity-50' : ''}`}
+                                            >
+                                                <Mic size={16} />
+                                                <span className="action-text mt-0.5">こえ</span>
                                             </button>
 
-                                            <button onClick={() => speak(`${question.a} かける ${question.b} は？`)} className="flex items-center justify-center gap-1 h-10 sm:h-12 bg-white border-b-2 sm:border-b-4 border-gray-200 rounded-lg sm:rounded-xl text-gray-600 hover:bg-gray-50 transition transform active:scale-95 shadow-sm">
+                                            <button onClick={() => speak(`${question.a} かける ${question.b} は？`)} className="btn-puni flex flex-col items-center justify-center h-12 sm:h-16 bg-blue-50 border-b-4 border-blue-200 rounded-xl text-blue-500">
                                                 <Volume2 size={16} />
-                                                <span className="font-bold text-[10px] sm:text-base">きく</span>
+                                                <span className="action-text mt-0.5">きく</span>
                                             </button>
 
-                                            <button onClick={() => checkAnswer(userAnswer)} className="h-10 sm:h-12 bg-blue-400 border-b-2 sm:border-b-4 border-blue-600 rounded-lg sm:rounded-xl font-bold text-white text-xs sm:text-base active:translate-y-0.5 active:border-b-0">OK</button>
+                                            <button 
+                                                onClick={() => { synthRef.cancel(); setGameState('start'); }}
+                                                className="btn-puni flex flex-col items-center justify-center h-12 sm:h-16 bg-red-100 border-b-4 border-red-200 rounded-xl text-red-600"
+                                            >
+                                                <LogOut size={16} />
+                                                <span className="action-text mt-0.5">やめる</span>
+                                            </button>
                                         </div>
                                     </div>
-                                </div>
+                                </>
                             )}
 
                             {gameState === 'result' && (
-                                <div className="text-center space-y-2 sm:space-y-6 py-2 animate-in fade-in zoom-in h-full flex flex-col justify-center shrink-0">
+                                <div className="text-center space-y-6 w-full max-w-[340px] mx-auto animate-in fade-in zoom-in duration-500 my-auto flex flex-col items-center">
                                     {isPerfect ? (
-                                        <div className="space-y-1">
-                                            <Trophy className="mx-auto text-orange-500 fill-orange-200 animate-bounce drop-shadow-lg" size={50} />
-                                            <h2 className="text-lg sm:text-4xl font-black text-orange-600">パーフェクト！</h2>
-                                            <p className="text-[10px] sm:text-xl font-bold text-orange-500">ぜんぶせいかい、すごいね！</p>
+                                        <div className="space-y-3">
+                                            <Trophy className="mx-auto text-orange-500 fill-orange-200 animate-bounce" />
+                                            <h2 className="text-4xl font-black text-orange-600">パーフェクト！</h2>
+                                            <p className="text-orange-500 font-bold">ぜんぶせいかい、天才だね！</p>
                                         </div>
                                     ) : (
-                                        <div className="space-y-1">
-                                            <Trophy className="mx-auto text-yellow-500 fill-yellow-200" size={50} />
-                                            <h2 className="text-base sm:text-3xl font-black text-orange-600">おつかれさま！</h2>
+                                        <div className="space-y-3">
+                                            <div className="text-8xl">🏆</div>
+                                            <h2 className="text-4xl font-black text-orange-600">おつかれさま！</h2>
                                         </div>
                                     )}
                                     
-                                    <div className={`bg-yellow-50 p-3 sm:p-8 rounded-2xl sm:rounded-[2rem] border-2 sm:border-4 border-dashed border-yellow-200 inline-block px-8 sm:px-12 shadow-inner ${isPerfect ? 'border-orange-400 bg-orange-50' : ''}`}>
-                                        <p className="text-[10px] sm:text-2xl text-yellow-700 font-bold mb-0.5 text-center">せいかい</p>
-                                        <p className="text-3xl sm:text-7xl font-black text-orange-500 text-center leading-none">
-                                            {score} <span className="text-base sm:text-3xl text-orange-400">/ {TOTAL_QUESTIONS}</span>
-                                        </p>
+                                    <div className={`bg-yellow-50 py-8 px-12 rounded-[3rem] border-4 border-dashed border-yellow-200 shadow-inner w-full ${isPerfect ? 'border-orange-400 bg-orange-50' : ''}`}>
+                                        <p className="text-yellow-700 font-black mb-1 uppercase tracking-widest text-center text-sm">Score</p>
+                                        <div className="text-7xl font-black text-orange-500 text-center leading-none">
+                                            {score}<span className="text-2xl text-orange-300 ml-1">/10</span>
+                                        </div>
                                     </div>
 
                                     <button 
-                                        onClick={startGame}
-                                        className="flex items-center justify-center gap-2 w-full bg-orange-400 hover:bg-orange-500 text-white text-base sm:text-2xl font-bold py-3 sm:py-5 rounded-full shadow-lg transform transition active:scale-95 border-b-4 sm:border-b-8 border-orange-600 mt-2"
+                                        onClick={() => { setScore(0); setCount(0); setGameState('playing'); generateQuestion(); }}
+                                        className="btn-puni bg-orange-400 hover:bg-orange-500 text-white text-2xl font-black py-5 rounded-full w-full flex items-center justify-center gap-3 border-b-8 border-orange-600 mt-4 max-w-[280px]"
                                     >
-                                        <RefreshCw size={18} />
+                                        <Star size={20} />
                                         もういっかい！
                                     </button>
                                 </div>
